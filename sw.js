@@ -5,7 +5,7 @@
 // - アイコン等の静的アセットはキャッシュ優先（速さ重視）
 // CACHE の数字を上げるたびに「新しいバージョン」として検知される。
 // リリース時は index.html の APP_VERSION と必ずセットで上げること。
-const CACHE = 'itsudetan-v1-2-0';
+const CACHE = 'itsudetan-v1-3-0';
 const ASSETS = [
   './',
   './index.html',
@@ -37,6 +37,9 @@ self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
+
+  // 天気・地域検索のAPIはキャッシュせず、そのまま通信する
+  if (url.hostname.endsWith('open-meteo.com')) return;
 
   // 別オリジン（Google Fonts等）: ネットワーク優先・失敗時キャッシュ
   if (url.origin !== location.origin) {
