@@ -57,6 +57,10 @@
   .go-btn { display: block; width: 100%; margin-top: 14px; border: 0; border-radius: 16px; padding: 15px 12px 12px; background: var(--teal); color: #fff; font-size: 20px; font-weight: 900; cursor: pointer; box-shadow: 0 6px 16px rgba(14,124,102,.25); }
   .go-btn small { display: block; font-size: 11.5px; font-weight: 700; opacity: .8; margin-top: 3px; }
   .go-btn:active { transform: scale(.98); }
+  .go-row { display: flex; gap: 8px; margin-top: 14px; }
+  .go-row .go-btn { margin-top: 0; flex: 1; font-size: 17px; padding: 14px 6px 11px; }
+  .go-btn.sub { background: var(--teal-soft); color: var(--teal); box-shadow: none; }
+  .go-note { text-align: center; font-size: 11.5px; color: var(--sub); margin-top: 8px; }
   .card.waiting { box-shadow: inset 0 0 0 2px var(--teal); }
   .pend { display: block; width: 100%; text-align: left; border: 0; background: var(--c2s); cursor: pointer; }
   .pend b { display: block; font-size: 14px; color: #8A5A05; }
@@ -141,7 +145,7 @@
 <script>
 (() => {
   'use strict';
-  const APP_VERSION = '1.1.0';
+  const APP_VERSION = '1.2.0';
   const DB_NAME = 'itsudetan-db', STORE = 'rides', PREF = 'itsudetan.prefs';
   const $ = (id) => document.getElementById(id);
   const WD = ['日', '月', '火', '水', '木', '金', '土'];
@@ -215,7 +219,9 @@
     const pending = rides.filter(r => !r.level && r.date !== date).sort((a, b) => (a.date < b.date ? -1 : 1));
     let foot, topBtn = '';
     if (!existing) {
-      topBtn = `<button class="go-btn" id="goBtn">${day === 'today' ? '家を出た！' : 'この時間に出た'}<small>時刻だけ記録して、混み具合はあとで</small></button>`;
+      topBtn = `<div class="go-row">${day === 'today' ? `<button class="go-btn" id="stampBtn">いま打刻<small>現在の時刻で記録</small></button>` : ''}
+        <button class="go-btn ${day === 'today' ? 'sub' : ''}" id="goBtn">表示の時刻で記録<small id="goTime">${hmShow(curTime)} に出た</small></button></div>
+        <div class="go-note">時刻だけ記録して、混み具合はあとで入れられます</div>`;
       foot = '電車をおりたあとなら、混み具合をいっしょに押しても記録できます';
     } else if (!existing.level) {
       foot = `${dayWord}は <b>${existing.time}</b> に出たと記録済み。<br>電車をおりたら混み具合を押してください`;
@@ -236,23 +242,24 @@
       </div>
       <div class="card hist"><div class="k">これまでの記録（${rides.length}回）</div>
         ${list.length ? shown.map(r => `<div class="row" data-id="${r.id}"><span class="d">${md(r.date)}</span><span class="tm">${r.time}</span><span class="pill p${r.level || 0}">${r.level ? LV[r.level] : '混み具合まだ'}</span></div>`).join('') + (list.length > 7 ? `<button class="more-btn" id="moreBtn">${histAll ? '最近の7件だけにする' : `すべて見る（${list.length}件）`}</button>` : '')
-        : '<div class="empty-msg">まだ記録がありません。<br>家を出たら「家を出た！」を押してください。</div>'}
+        : '<div class="empty-msg">まだ記録がありません。<br>家を出たら「いま打刻」を押してください。</div>'}
       </div>`;
     $('day2').onclick = (e) => { const b = e.target.closest('[data-d]'); if (!b) return; day = b.dataset.d; if (!rides.find(r => r.date === (day === 'today' ? todayISO() : yestISO()))) curTime = nowHM(); renderRec(); };
     const setT = async (t) => {
-      curTime = t; $('tm').value = t; $('tmShow').textContent = hmShow(t);
+      curTime = t; $('tm').value = t; $('tmShow').textContent = hmShow(t); if ($('goTime')) $('goTime').textContent = hmShow(t) + ' に出た';
       if (existing) { await putRide({ ...existing, time: t, updatedAt: Date.now() }); await loadAll(); renderRec(); toast(`${dayWord}の出た時間を ${t} に直しました`); }
     };
     $('tm').onchange = () => { if ($('tm').value) setT($('tm').value); };
-    $('tm').oninput = () => { if ($('tm').value) $('tmShow').textContent = hmShow($('tm').value); };
+    $('tm').oninput = () => { if ($('tm').value) { $('tmShow').textContent = hmShow($('tm').value); if ($('goTime')) $('goTime').textContent = hmShow($('tm').value) + ' に出た'; } };
     $('view').querySelectorAll('[data-adj]').forEach(b => b.onclick = () => { const m = (toMin($('tm').value || curTime) + +b.dataset.adj + 1440) % 1440; setT(`${pad(Math.floor(m / 60))}:${pad(m % 60)}`); });
     $('nowBtn').onclick = () => setT(nowHM());
-    const gb = $('goBtn');
-    if (gb) gb.onclick = async () => {
-      const t = $('tm').value || curTime;
+    const goRec = async (t) => {
+      curTime = t;
       await putRide({ id: uid(), date, time: t, level: null, createdAt: Date.now(), updatedAt: Date.now() });
       await loadAll(); renderRec(); toast(`${t} に出たと記録しました。いってらっしゃい`);
     };
+    const gb = $('goBtn'); if (gb) gb.onclick = () => goRec($('tm').value || curTime);
+    const sb = $('stampBtn'); if (sb) sb.onclick = () => goRec(nowHM());   // 表示に関係なく、押した瞬間の時刻
     $('view').querySelectorAll('[data-lv]').forEach(b => b.onclick = async () => {
       const t = $('tm').value; if (!t) { toast('時間を入れてください'); return; }
       curTime = t;
