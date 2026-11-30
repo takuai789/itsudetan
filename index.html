@@ -54,6 +54,14 @@
   .lv svg { width: 40px; height: 28px; }
   .lv1 { background: var(--c1s); color: #17824F; } .lv2 { background: var(--c2s); color: #9A6608; } .lv3 { background: var(--c3s); color: #B42328; }
   .lv.on { box-shadow: inset 0 0 0 2.5px currentColor; }
+  .go-btn { display: block; width: 100%; margin-top: 14px; border: 0; border-radius: 16px; padding: 15px 12px 12px; background: var(--teal); color: #fff; font-size: 20px; font-weight: 900; cursor: pointer; box-shadow: 0 6px 16px rgba(14,124,102,.25); }
+  .go-btn small { display: block; font-size: 11.5px; font-weight: 700; opacity: .8; margin-top: 3px; }
+  .go-btn:active { transform: scale(.98); }
+  .card.waiting { box-shadow: inset 0 0 0 2px var(--teal); }
+  .pend { display: block; width: 100%; text-align: left; border: 0; background: var(--c2s); cursor: pointer; }
+  .pend b { display: block; font-size: 14px; color: #8A5A05; }
+  .pend span { display: block; font-size: 12px; color: #A06E14; margin-top: 3px; }
+  .pill.p0 { background: rgba(31,35,40,.06); color: var(--sub); }
   .done-note { text-align: center; font-size: 12.5px; color: var(--sub); margin-top: 10px; }
   .done-note b { color: var(--ink); }
 
@@ -133,7 +141,7 @@
 <script>
 (() => {
   'use strict';
-  const APP_VERSION = '1.0.0';
+  const APP_VERSION = '1.1.0';
   const DB_NAME = 'itsudetan-db', STORE = 'rides', PREF = 'itsudetan.prefs';
   const $ = (id) => document.getElementById(id);
   const WD = ['日', '月', '火', '水', '木', '金', '土'];
@@ -180,6 +188,7 @@
   function analyze() {
     const w = prefs.slot, map = new Map();
     for (const r of rides) {
+      if (![1, 2, 3].includes(r.level)) continue;   // 混み具合がまだの記録は数えない
       const k = Math.floor(toMin(r.time) / w) * w;
       if (!map.has(k)) map.set(k, { k, n: 0, c: { 1: 0, 2: 0, 3: 0 }, sum: 0 });
       const o = map.get(k); o.n++; o.c[r.level]++; o.sum += r.level;
@@ -200,26 +209,50 @@
   function renderRec() {
     const date = day === 'today' ? todayISO() : yestISO();
     const existing = rides.find(r => r.date === date);
+    if (existing) curTime = existing.time;
     const list = sorted(), shown = histAll ? list : list.slice(0, 7);
+    const dayWord = day === 'today' ? '今日' : '昨日';
+    const pending = rides.filter(r => !r.level && r.date !== date).sort((a, b) => (a.date < b.date ? -1 : 1));
+    let foot, topBtn = '';
+    if (!existing) {
+      topBtn = `<button class="go-btn" id="goBtn">${day === 'today' ? '家を出た！' : 'この時間に出た'}<small>時刻だけ記録して、混み具合はあとで</small></button>`;
+      foot = '電車をおりたあとなら、混み具合をいっしょに押しても記録できます';
+    } else if (!existing.level) {
+      foot = `${dayWord}は <b>${existing.time}</b> に出たと記録済み。<br>電車をおりたら混み具合を押してください`;
+    } else {
+      foot = `${dayWord}は <b>${existing.time}</b> に出て <b>${LV[existing.level]}</b> と記録済み。押すと上書きします`;
+    }
     $('view').innerHTML = `
-      <div class="card">
+      ${pending.length ? `<button class="card pend" id="pendBtn"><b>混み具合がまだの日が ${pending.length} 日あります</b><span>${md(pending[0].date)} ${pending[0].time} に出た日から入れる ›</span></button>` : ''}
+      <div class="card ${existing && !existing.level ? 'waiting' : ''}">
         <div class="rec-top"><span class="k">家を出た時間</span>
           <span class="day2" id="day2"><button data-d="today" class="${day === 'today' ? 'on' : ''}">今日</button><button data-d="yest" class="${day === 'yest' ? 'on' : ''}">昨日</button></span></div>
         <div class="timebox"><button class="adj" data-adj="-5">−5</button><label class="tmwrap"><span id="tmShow">${hmShow(curTime)}</span><input type="time" id="tm" value="${curTime}" aria-label="家を出た時間"></label><button class="adj" data-adj="5">＋5</button></div>
         <button class="now-btn" id="nowBtn">いまの時刻にする</button>
-        <div class="q">電車の混み具合は？</div>
+        ${topBtn}
+        <div class="q">${existing && !existing.level ? '電車の混み具合は？' : existing ? '電車の混み具合' : 'もう電車をおりたなら'}</div>
         <div class="levels">${[1, 2, 3].map(l => `<button class="lv lv${l} ${existing && existing.level === l ? 'on' : ''}" data-lv="${l}">${LV_SVG[l]}${LV[l]}</button>`).join('')}</div>
-        <div class="done-note">${existing ? `${day === 'today' ? '今日' : '昨日'}は <b>${existing.time}</b> に出て <b>${LV[existing.level]}</b> と記録済み。押すと上書きします` : 'タップすると記録されます'}</div>
+        <div class="done-note">${foot}</div>
       </div>
       <div class="card hist"><div class="k">これまでの記録（${rides.length}回）</div>
-        ${list.length ? shown.map(r => `<div class="row" data-id="${r.id}"><span class="d">${md(r.date)}</span><span class="tm">${r.time}</span><span class="pill p${r.level}">${LV[r.level]}</span></div>`).join('') + (list.length > 7 ? `<button class="more-btn" id="moreBtn">${histAll ? '最近の7件だけにする' : `すべて見る（${list.length}件）`}</button>` : '')
-        : '<div class="empty-msg">まだ記録がありません。<br>電車をおりたら、出た時間と混み具合を入れてください。</div>'}
+        ${list.length ? shown.map(r => `<div class="row" data-id="${r.id}"><span class="d">${md(r.date)}</span><span class="tm">${r.time}</span><span class="pill p${r.level || 0}">${r.level ? LV[r.level] : '混み具合まだ'}</span></div>`).join('') + (list.length > 7 ? `<button class="more-btn" id="moreBtn">${histAll ? '最近の7件だけにする' : `すべて見る（${list.length}件）`}</button>` : '')
+        : '<div class="empty-msg">まだ記録がありません。<br>家を出たら「家を出た！」を押してください。</div>'}
       </div>`;
-    $('day2').onclick = (e) => { const b = e.target.closest('[data-d]'); if (!b) return; day = b.dataset.d; const ex = rides.find(r => r.date === (day === 'today' ? todayISO() : yestISO())); if (ex) curTime = ex.time; renderRec(); };
-    const setT = (t) => { curTime = t; $('tm').value = t; $('tmShow').textContent = hmShow(t); };
-    $('tm').oninput = $('tm').onchange = () => { if ($('tm').value) setT($('tm').value); };
+    $('day2').onclick = (e) => { const b = e.target.closest('[data-d]'); if (!b) return; day = b.dataset.d; if (!rides.find(r => r.date === (day === 'today' ? todayISO() : yestISO()))) curTime = nowHM(); renderRec(); };
+    const setT = async (t) => {
+      curTime = t; $('tm').value = t; $('tmShow').textContent = hmShow(t);
+      if (existing) { await putRide({ ...existing, time: t, updatedAt: Date.now() }); await loadAll(); renderRec(); toast(`${dayWord}の出た時間を ${t} に直しました`); }
+    };
+    $('tm').onchange = () => { if ($('tm').value) setT($('tm').value); };
+    $('tm').oninput = () => { if ($('tm').value) $('tmShow').textContent = hmShow($('tm').value); };
     $('view').querySelectorAll('[data-adj]').forEach(b => b.onclick = () => { const m = (toMin($('tm').value || curTime) + +b.dataset.adj + 1440) % 1440; setT(`${pad(Math.floor(m / 60))}:${pad(m % 60)}`); });
     $('nowBtn').onclick = () => setT(nowHM());
+    const gb = $('goBtn');
+    if (gb) gb.onclick = async () => {
+      const t = $('tm').value || curTime;
+      await putRide({ id: uid(), date, time: t, level: null, createdAt: Date.now(), updatedAt: Date.now() });
+      await loadAll(); renderRec(); toast(`${t} に出たと記録しました。いってらっしゃい`);
+    };
     $('view').querySelectorAll('[data-lv]').forEach(b => b.onclick = async () => {
       const t = $('tm').value; if (!t) { toast('時間を入れてください'); return; }
       curTime = t;
@@ -227,6 +260,7 @@
       await putRide(r); await loadAll(); renderRec();
       toast(`${t} に出て「${LV[r.level]}」を記録しました`);
     });
+    const pb = $('pendBtn'); if (pb) pb.onclick = () => openEdit(pending[0]);
     const mb = $('moreBtn'); if (mb) mb.onclick = () => { histAll = !histAll; renderRec(); };
     $('view').querySelectorAll('.row[data-id]').forEach(row => row.onclick = () => openEdit(rides.find(r => r.id === row.dataset.id)));
   }
@@ -236,7 +270,7 @@
     const bestHTML = best
       ? `<div class="card best"><div class="k">いちばん空いている時間帯</div><div class="big">${slotLabel(best.k, w)}<small>に出る</small></div>
          <div class="why">${best.n}回のうち 空いてた ${best.c[1]}回・ふつう ${best.c[2]}回・混んでた ${best.c[3]}回</div></div>`
-      : `<div class="card best empty"><div class="k">いちばん空いている時間帯</div><div class="why">${rides.length ? '同じ時間帯の記録が2回以上たまると、おすすめが出ます。' : 'まだ記録がありません。「きろく」から入れてください。'}</div></div>`;
+      : `<div class="card best empty"><div class="k">いちばん空いている時間帯</div><div class="why">${rides.some(r => r.level) ? '同じ時間帯の記録が2回以上たまると、おすすめが出ます。' : 'まだ記録がありません。「きろく」から入れてください。'}</div></div>`;
     const maxN = Math.max(1, ...slots.map(o => o.n));
     const slotHTML = slots.length ? `<div class="card"><div class="k">時間帯ごとの混み具合（${w}分ごと）</div><div class="slots">
       ${slots.map(o => `<div class="slot"><span class="t ${best && best.k === o.k ? 'rec' : ''}">${slotLabel(o.k, w)}</span>
@@ -258,7 +292,7 @@
     openSheet(`<div class="sh-h"><b>記録を直す</b><button id="eClose">閉じる</button></div>
       <div class="field"><label>日付</label><input type="date" id="eDate" value="${r.date}"></div>
       <div class="field"><label>家を出た時間</label><input type="time" id="eTime" value="${r.time}"></div>
-      <div class="lbl">混み具合</div>
+      <div class="lbl">混み具合${lv ? '' : '（まだ）'}</div>
       <div class="levels" id="eLv">${[1, 2, 3].map(l => `<button class="lv lv${l} ${lv === l ? 'on' : ''}" data-lv="${l}">${LV_SVG[l]}${LV[l]}</button>`).join('')}</div>
       <button class="save" id="eSave">保存する</button>
       <button class="sub-btn danger" id="eDel">この記録を消す</button>`);
@@ -267,7 +301,7 @@
     $('eSave').onclick = async () => {
       const d = $('eDate').value, t = $('eTime').value;
       if (!d || !t) { toast('日付と時間を入れてください'); return; }
-      await putRide({ ...r, date: d, time: t, level: lv, updatedAt: Date.now() }); await loadAll(); closeSheet(); render(); toast('直しました');
+      await putRide({ ...r, date: d, time: t, level: lv || null, updatedAt: Date.now() }); await loadAll(); closeSheet(); render(); toast(lv ? '記録しました' : '直しました');
     };
     $('eDel').onclick = async () => { if (!confirm(`${md(r.date)} ${r.time} の記録を消しますか？`)) return; await delRide(r.id); await loadAll(); closeSheet(); render(); toast('消しました'); };
   }
@@ -293,11 +327,11 @@
       try {
         const j = JSON.parse(await f.text());
         if (!j || j.app !== 'itsudetan' || !Array.isArray(j.rides)) { toast('いつでたんのバックアップではありません'); return; }
-        const ok = j.rides.filter(r => r && typeof r.id === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(r.date) && /^\d{2}:\d{2}$/.test(r.time) && [1, 2, 3].includes(r.level));
+        const ok = j.rides.filter(r => r && typeof r.id === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(r.date) && /^\d{2}:\d{2}$/.test(r.time) && ([1, 2, 3].includes(r.level) || r.level == null));
         // 同じ記録（id）は新しいほうを残し、ない記録は足す
         const map = new Map(rides.map(r => [r.id, r]));
         let n = 0;
-        for (const r of ok) { const old = map.get(r.id); if (!old || (r.updatedAt || 0) > (old.updatedAt || 0)) { await putRide({ id: r.id, date: r.date, time: r.time, level: r.level, createdAt: r.createdAt || Date.now(), updatedAt: r.updatedAt || Date.now() }); n++; } }
+        for (const r of ok) { const old = map.get(r.id); if (!old || (r.updatedAt || 0) > (old.updatedAt || 0)) { await putRide({ id: r.id, date: r.date, time: r.time, level: r.level || null, createdAt: r.createdAt || Date.now(), updatedAt: r.updatedAt || Date.now() }); n++; } }
         await loadAll(); closeSheet(); render(); toast(`${n}件を取りこみました`);
       } catch (_) { toast('読みこめませんでした'); }
     };
