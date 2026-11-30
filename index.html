@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>いつでたん</title>
+<meta name="theme-color" content="#F5F4F0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="いつでたん">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230E7C66'/%3E%3Crect x='17' y='12' width='30' height='34' rx='8' fill='white'/%3E%3Crect x='21' y='17' width='22' height='11' rx='3' fill='%230E7C66'/%3E%3Ccircle cx='24' cy='37' r='2.6' fill='%230E7C66'/%3E%3Ccircle cx='40' cy='37' r='2.6' fill='%230E7C66'/%3E%3Cpath d='M22 46l-5 7M42 46l5 7' stroke='white' stroke-width='3.4' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #F5F4F0; --card: #FFFFFF; --ink: #1F2328; --sub: #6B6F76; --faint: #A6A9AE; --sep: rgba(31,35,40,.08);
+    --teal: #0E7C66; --teal-soft: #E2F2EE;
+    --c1: #2BAE6E; --c1s: #E3F5EB; --c2: #E9A21F; --c2s: #FCF1DC; --c3: #E5484D; --c3s: #FCE5E5;
+    --safe-b: env(safe-area-inset-bottom, 0px); --safe-t: env(safe-area-inset-top, 0px);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink); font-family: 'Noto Sans JP', -apple-system, BlinkMacSystemFont, sans-serif; }
+  body { padding-bottom: calc(28px + var(--safe-b)); -webkit-user-select: none; user-select: none; }
+  button { font: inherit; color: inherit; }
+  .nav { position: sticky; top: 0; z-index: 5; height: calc(52px + var(--safe-t)); padding: var(--safe-t) 10px 0; display: flex; align-items: center; justify-content: flex-end; background: rgba(245,244,240,.92); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+  .nav .title { position: absolute; left: 0; right: 0; bottom: 0; height: 52px; line-height: 52px; text-align: center; font-weight: 900; font-size: 17px; letter-spacing: .04em; pointer-events: none; }
+  .icon-btn { width: 44px; height: 44px; border: 0; background: none; display: grid; place-items: center; color: var(--ink); cursor: pointer; }
+  main { max-width: 520px; margin: 0 auto; padding: 0 16px; }
+  .seg { display: grid; grid-template-columns: 1fr 1fr; background: rgba(31,35,40,.06); border-radius: 12px; padding: 3px; margin: 4px 0 4px; }
+  .seg button { border: 0; background: none; padding: 9px 0; border-radius: 9px; font-weight: 700; font-size: 14px; color: var(--sub); cursor: pointer; }
+  .seg button.on { background: var(--card); color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+  .card { background: var(--card); border-radius: 18px; padding: 16px; margin-top: 12px; }
+  .k { font-size: 12.5px; font-weight: 700; color: var(--sub); }
+
+  /* 記録カード */
+  .rec-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .day2 { display: inline-grid; grid-template-columns: 1fr 1fr; background: rgba(31,35,40,.06); border-radius: 999px; padding: 3px; }
+  .day2 button { border: 0; background: none; border-radius: 999px; padding: 5px 13px; font-size: 13px; font-weight: 700; color: var(--sub); cursor: pointer; }
+  .day2 button.on { background: var(--ink); color: #fff; }
+  .timebox { display: flex; align-items: center; justify-content: center; gap: 14px; margin: 16px 0 12px; }
+  .timebox button.adj { width: 46px; height: 46px; border-radius: 50%; border: 0; background: rgba(31,35,40,.06); font-size: 15px; font-weight: 900; color: var(--ink); cursor: pointer; }
+  /* 時刻は大きな文字で見せ、上に透明の入力を重ねてタップでiPhoneの時刻ピッカーを開く */
+  .tmwrap { position: relative; display: block; min-width: 150px; text-align: center; cursor: pointer; }
+  #tmShow { font-size: 48px; font-weight: 900; letter-spacing: .02em; line-height: 1.1; border-bottom: 2px dashed rgba(31,35,40,.15); }
+  .tmwrap input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; border: 0; font-size: 16px; }
+  .now-btn { display: block; margin: 0 auto; border: 0; background: var(--teal-soft); color: var(--teal); font-size: 12.5px; font-weight: 700; border-radius: 999px; padding: 5px 12px; cursor: pointer; }
+  .q { text-align: center; font-size: 14px; font-weight: 700; margin: 18px 0 10px; }
+  .levels { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .lv { border: 0; border-radius: 16px; padding: 14px 4px 12px; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 6px; font-weight: 900; font-size: 15px; transition: transform .1s; }
+  .lv:active { transform: scale(.96); }
+  .lv svg { width: 40px; height: 28px; }
+  .lv1 { background: var(--c1s); color: #17824F; } .lv2 { background: var(--c2s); color: #9A6608; } .lv3 { background: var(--c3s); color: #B42328; }
+  .lv.on { box-shadow: inset 0 0 0 2.5px currentColor; }
+  .done-note { text-align: center; font-size: 12.5px; color: var(--sub); margin-top: 10px; }
+  .done-note b { color: var(--ink); }
+
+  /* おすすめ */
+  .best { background: var(--teal); color: #fff; }
+  .best .k { color: rgba(255,255,255,.7); }
+  .best .big { font-size: 30px; font-weight: 900; margin-top: 4px; letter-spacing: .01em; }
+  .best .big small { font-size: 15px; font-weight: 700; opacity: .85; margin-left: 4px; }
+  .best .why { font-size: 12.5px; margin-top: 6px; opacity: .85; line-height: 1.6; }
+  .best.empty { background: var(--card); color: var(--ink); }
+  .best.empty .k { color: var(--sub); }
+  .best.empty .why { color: var(--sub); opacity: 1; }
+
+  /* 時間帯ごと */
+  .slots { margin-top: 6px; }
+  .slot { display: grid; grid-template-columns: 92px 1fr 44px; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--sep); }
+  .slot:last-child { border-bottom: 0; }
+  .slot .t { font-size: 13.5px; font-weight: 700; white-space: nowrap; }
+  .slot .t.rec::before { content: '★ '; color: var(--teal); }
+  .bar { display: flex; height: 14px; border-radius: 7px; overflow: hidden; background: rgba(31,35,40,.05); }
+  .bar i { display: block; height: 100%; }
+  .bar .b1 { background: var(--c1); } .bar .b2 { background: var(--c2); } .bar .b3 { background: var(--c3); }
+  .slot .n { font-size: 11.5px; color: var(--sub); text-align: right; }
+  .legend { display: flex; gap: 12px; font-size: 11.5px; color: var(--sub); margin-top: 10px; }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 4px; vertical-align: -1px; }
+  .note { font-size: 12px; color: var(--sub); line-height: 1.6; margin-top: 10px; }
+
+  /* 履歴 */
+  .hist .row { display: flex; align-items: center; gap: 10px; padding: 11px 0; border-bottom: 1px solid var(--sep); cursor: pointer; }
+  .hist .row:last-child { border-bottom: 0; }
+  .hist .d { font-size: 13px; color: var(--sub); width: 74px; }
+  .hist .tm { font-size: 17px; font-weight: 900; flex: 1; }
+  .pill { font-size: 12px; font-weight: 700; border-radius: 999px; padding: 3px 10px; }
+  .pill.p1 { background: var(--c1s); color: #17824F; } .pill.p2 { background: var(--c2s); color: #9A6608; } .pill.p3 { background: var(--c3s); color: #B42328; }
+  .more-btn { display: block; width: 100%; border: 0; background: none; color: var(--teal); font-weight: 700; font-size: 13px; padding: 10px 0 0; cursor: pointer; }
+  .empty-msg { text-align: center; color: var(--sub); font-size: 13.5px; line-height: 1.8; padding: 24px 8px; }
+
+  /* シート */
+  .scrim { position: fixed; inset: 0; background: rgba(0,0,0,.3); opacity: 0; pointer-events: none; transition: opacity .25s; z-index: 20; }
+  .scrim.on { opacity: 1; pointer-events: auto; }
+  .sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 21; max-width: 560px; margin: 0 auto; background: var(--bg); border-radius: 20px 20px 0 0; padding: 8px 16px calc(20px + var(--safe-b)); max-height: 88vh; overflow-y: auto; transform: translateY(105%); transition: transform .3s cubic-bezier(.2,.8,.2,1), visibility 0s .3s; visibility: hidden; }
+  .sheet.on { transform: none; visibility: visible; transition: transform .3s cubic-bezier(.2,.8,.2,1); }
+  .grab { width: 38px; height: 5px; border-radius: 3px; background: rgba(0,0,0,.15); margin: 0 auto 8px; }
+  .sh-h { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+  .sh-h b { font-size: 17px; font-weight: 900; }
+  .sh-h button { border: 0; background: none; font-weight: 700; color: var(--teal); padding: 8px 4px; cursor: pointer; }
+  .field { background: var(--card); border-radius: 12px; display: flex; align-items: center; padding: 0 14px; min-height: 50px; margin-top: 8px; }
+  .field label { font-size: 14px; flex: 1; }
+  .field input { border: 0; outline: 0; background: none; font: inherit; font-size: 16px; font-weight: 700; color: var(--ink); text-align: right; }
+  .lbl { font-size: 12.5px; font-weight: 700; color: var(--sub); margin: 16px 2px 6px; }
+  .opts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .opts button { border: 0; border-radius: 12px; padding: 12px; background: var(--card); font-weight: 700; cursor: pointer; box-shadow: inset 0 0 0 1.5px var(--sep); }
+  .opts button.on { background: var(--ink); color: #fff; box-shadow: none; }
+  .save { display: block; width: 100%; margin-top: 18px; border: 0; border-radius: 14px; padding: 15px; background: var(--ink); color: #fff; font-weight: 900; font-size: 16px; cursor: pointer; }
+  .sub-btn { display: block; width: 100%; margin-top: 10px; border: 0; border-radius: 14px; padding: 13px; background: var(--card); font-weight: 700; font-size: 14px; cursor: pointer; }
+  .sub-btn.danger { color: #D33A2C; }
+  .ver { text-align: center; font-size: 11.5px; color: var(--faint); margin-top: 18px; }
+  .toast { position: fixed; left: 50%; bottom: calc(28px + var(--safe-b)); transform: translate(-50%, 20px); background: rgba(31,35,40,.92); color: #fff; font-size: 13.5px; font-weight: 700; padding: 10px 16px; border-radius: 12px; opacity: 0; pointer-events: none; transition: .25s; z-index: 40; white-space: nowrap; }
+  .toast.on { opacity: 1; transform: translate(-50%, 0); }
+  #updateBanner { display: none; position: fixed; left: 16px; right: 16px; bottom: calc(16px + var(--safe-b)); z-index: 30; background: var(--teal); color: #fff; border-radius: 14px; padding: 13px 16px; font-weight: 700; font-size: 14px; justify-content: center; cursor: pointer; }
+</style>
+</head>
+<body>
+<div class="nav">
+  <div class="title">いつでたん</div>
+  <button class="icon-btn" id="setBtn" aria-label="設定"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+</div>
+<main>
+  <div class="seg" id="seg"><button data-v="rec" class="on">きろく</button><button data-v="ana">ぶんせき</button></div>
+  <div id="view"></div>
+</main>
+<div class="scrim" id="scrim"></div>
+<div class="sheet" id="sheet"></div>
+<div class="toast" id="toast"></div>
+<div id="updateBanner">新しいバージョンがあります。タップで更新</div>
+
+<script>
+(() => {
+  'use strict';
+  const APP_VERSION = '1.0.0';
+  const DB_NAME = 'itsudetan-db', STORE = 'rides', PREF = 'itsudetan.prefs';
+  const $ = (id) => document.getElementById(id);
+  const WD = ['日', '月', '火', '水', '木', '金', '土'];
+  const LV = { 1: '空いてた', 2: 'ふつう', 3: '混んでた' };
+  // 車内の人の数で混み具合をあらわす小さな絵
+  const LV_SVG = {
+    1: '<svg viewBox="0 0 40 28"><rect x="1" y="3" width="38" height="22" rx="6" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="20" cy="12" r="3" fill="currentColor"/><path d="M15 22a5 5 0 0 1 10 0" fill="currentColor"/></svg>',
+    2: '<svg viewBox="0 0 40 28"><rect x="1" y="3" width="38" height="22" rx="6" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="13" cy="12" r="3" fill="currentColor"/><path d="M8 22a5 5 0 0 1 10 0" fill="currentColor"/><circle cx="27" cy="12" r="3" fill="currentColor"/><path d="M22 22a5 5 0 0 1 10 0" fill="currentColor"/></svg>',
+    3: '<svg viewBox="0 0 40 28"><rect x="1" y="3" width="38" height="22" rx="6" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="9" cy="12" r="2.6" fill="currentColor"/><path d="M5 22a4 4 0 0 1 8 0" fill="currentColor"/><circle cx="16" cy="11" r="2.6" fill="currentColor"/><path d="M12 21a4 4 0 0 1 8 0" fill="currentColor"/><circle cx="24" cy="12" r="2.6" fill="currentColor"/><path d="M20 22a4 4 0 0 1 8 0" fill="currentColor"/><circle cx="31" cy="11" r="2.6" fill="currentColor"/><path d="M27 21a4 4 0 0 1 8 0" fill="currentColor"/></svg>',
+  };
+
+  // ---------- 日付・時刻 ----------
+  const pad = (n) => String(n).padStart(2, '0');
+  const iso = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const todayISO = () => iso(new Date());
+  const yestISO = () => { const d = new Date(); d.setDate(d.getDate() - 1); return iso(d); };
+  const nowHM = () => { const d = new Date(); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+  const toMin = (hm) => { const [h, m] = hm.split(':').map(Number); return h * 60 + m; };
+  const fromMin = (m) => `${Math.floor(m / 60)}:${pad(m % 60)}`;
+  const hmShow = (hm) => { const [h, m] = hm.split(':').map(Number); return `${h}:${pad(m)}`; };
+  const md = (s) => { const [y, m, d] = s.split('-').map(Number); const dt = new Date(y, m - 1, d); return `${m}/${d}（${WD[dt.getDay()]}）`; };
+
+  // ---------- 保存 ----------
+  let db = null, rides = [];
+  let prefs = { slot: 10 };
+  try { const p = JSON.parse(localStorage.getItem(PREF) || 'null'); if (p && [10, 15].includes(p.slot)) prefs = p; } catch (_) {}
+  const savePrefs = () => { try { localStorage.setItem(PREF, JSON.stringify(prefs)); } catch (_) {} };
+  function openDB() {
+    return new Promise((res, rej) => {
+      const q = indexedDB.open(DB_NAME, 1);
+      q.onupgradeneeded = () => { if (!q.result.objectStoreNames.contains(STORE)) q.result.createObjectStore(STORE, { keyPath: 'id' }); };
+      q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error);
+    });
+  }
+  const tx = (mode, fn) => new Promise((res) => { try { const t = db.transaction(STORE, mode); const r = fn(t.objectStore(STORE)); t.oncomplete = () => res(r && r.result); t.onerror = () => res(null); } catch (_) { res(null); } });
+  const loadAll = async () => { const q = await new Promise((res) => { try { const r = db.transaction(STORE).objectStore(STORE).getAll(); r.onsuccess = () => res(r.result || []); r.onerror = () => res([]); } catch (_) { res([]); } }); rides = q; };
+  const putRide = (r) => tx('readwrite', (s) => s.put(r));
+  const delRide = (id) => tx('readwrite', (s) => s.delete(id));
+  const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  const sorted = () => rides.slice().sort((a, b) => (a.date + a.time < b.date + b.time ? 1 : -1));
+
+  // ---------- 分析 ----------
+  // 区切り（10分／15分）ごとに、空いてた=1・ふつう=2・混んでた=3 の平均を出す
+  function analyze() {
+    const w = prefs.slot, map = new Map();
+    for (const r of rides) {
+      const k = Math.floor(toMin(r.time) / w) * w;
+      if (!map.has(k)) map.set(k, { k, n: 0, c: { 1: 0, 2: 0, 3: 0 }, sum: 0 });
+      const o = map.get(k); o.n++; o.c[r.level]++; o.sum += r.level;
+    }
+    const slots = [...map.values()].sort((a, b) => a.k - b.k).map(o => ({ ...o, avg: o.sum / o.n }));
+    // おすすめ：2回以上記録がある区切りのうち、平均がいちばん低いところ（同じなら回数が多いほう、さらに同じなら早いほう）
+    const cand = slots.filter(o => o.n >= 2).sort((a, b) => a.avg - b.avg || b.n - a.n || a.k - b.k);
+    return { slots, best: cand[0] || null, w };
+  }
+  const slotLabel = (k, w) => `${fromMin(k)}〜${fromMin(k + w)}`;
+
+  // ---------- 画面 ----------
+  let view = 'rec', day = 'today', curTime = nowHM(), histAll = false;
+  $('seg').onclick = (e) => { const b = e.target.closest('[data-v]'); if (!b) return; view = b.dataset.v; $('seg').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); render(); };
+
+  function render() { view === 'rec' ? renderRec() : renderAna(); }
+
+  function renderRec() {
+    const date = day === 'today' ? todayISO() : yestISO();
+    const existing = rides.find(r => r.date === date);
+    const list = sorted(), shown = histAll ? list : list.slice(0, 7);
+    $('view').innerHTML = `
+      <div class="card">
+        <div class="rec-top"><span class="k">家を出た時間</span>
+          <span class="day2" id="day2"><button data-d="today" class="${day === 'today' ? 'on' : ''}">今日</button><button data-d="yest" class="${day === 'yest' ? 'on' : ''}">昨日</button></span></div>
+        <div class="timebox"><button class="adj" data-adj="-5">−5</button><label class="tmwrap"><span id="tmShow">${hmShow(curTime)}</span><input type="time" id="tm" value="${curTime}" aria-label="家を出た時間"></label><button class="adj" data-adj="5">＋5</button></div>
+        <button class="now-btn" id="nowBtn">いまの時刻にする</button>
+        <div class="q">電車の混み具合は？</div>
+        <div class="levels">${[1, 2, 3].map(l => `<button class="lv lv${l} ${existing && existing.level === l ? 'on' : ''}" data-lv="${l}">${LV_SVG[l]}${LV[l]}</button>`).join('')}</div>
+        <div class="done-note">${existing ? `${day === 'today' ? '今日' : '昨日'}は <b>${existing.time}</b> に出て <b>${LV[existing.level]}</b> と記録済み。押すと上書きします` : 'タップすると記録されます'}</div>
+      </div>
+      <div class="card hist"><div class="k">これまでの記録（${rides.length}回）</div>
+        ${list.length ? shown.map(r => `<div class="row" data-id="${r.id}"><span class="d">${md(r.date)}</span><span class="tm">${r.time}</span><span class="pill p${r.level}">${LV[r.level]}</span></div>`).join('') + (list.length > 7 ? `<button class="more-btn" id="moreBtn">${histAll ? '最近の7件だけにする' : `すべて見る（${list.length}件）`}</button>` : '')
+        : '<div class="empty-msg">まだ記録がありません。<br>電車をおりたら、出た時間と混み具合を入れてください。</div>'}
+      </div>`;
+    $('day2').onclick = (e) => { const b = e.target.closest('[data-d]'); if (!b) return; day = b.dataset.d; const ex = rides.find(r => r.date === (day === 'today' ? todayISO() : yestISO())); if (ex) curTime = ex.time; renderRec(); };
+    const setT = (t) => { curTime = t; $('tm').value = t; $('tmShow').textContent = hmShow(t); };
+    $('tm').oninput = $('tm').onchange = () => { if ($('tm').value) setT($('tm').value); };
+    $('view').querySelectorAll('[data-adj]').forEach(b => b.onclick = () => { const m = (toMin($('tm').value || curTime) + +b.dataset.adj + 1440) % 1440; setT(`${pad(Math.floor(m / 60))}:${pad(m % 60)}`); });
+    $('nowBtn').onclick = () => setT(nowHM());
+    $('view').querySelectorAll('[data-lv]').forEach(b => b.onclick = async () => {
+      const t = $('tm').value; if (!t) { toast('時間を入れてください'); return; }
+      curTime = t;
+      const r = existing ? { ...existing, time: t, level: +b.dataset.lv, updatedAt: Date.now() } : { id: uid(), date, time: t, level: +b.dataset.lv, createdAt: Date.now(), updatedAt: Date.now() };
+      await putRide(r); await loadAll(); renderRec();
+      toast(`${t} に出て「${LV[r.level]}」を記録しました`);
+    });
+    const mb = $('moreBtn'); if (mb) mb.onclick = () => { histAll = !histAll; renderRec(); };
+    $('view').querySelectorAll('.row[data-id]').forEach(row => row.onclick = () => openEdit(rides.find(r => r.id === row.dataset.id)));
+  }
+
+  function renderAna() {
+    const { slots, best, w } = analyze();
+    const bestHTML = best
+      ? `<div class="card best"><div class="k">いちばん空いている時間帯</div><div class="big">${slotLabel(best.k, w)}<small>に出る</small></div>
+         <div class="why">${best.n}回のうち 空いてた ${best.c[1]}回・ふつう ${best.c[2]}回・混んでた ${best.c[3]}回</div></div>`
+      : `<div class="card best empty"><div class="k">いちばん空いている時間帯</div><div class="why">${rides.length ? '同じ時間帯の記録が2回以上たまると、おすすめが出ます。' : 'まだ記録がありません。「きろく」から入れてください。'}</div></div>`;
+    const maxN = Math.max(1, ...slots.map(o => o.n));
+    const slotHTML = slots.length ? `<div class="card"><div class="k">時間帯ごとの混み具合（${w}分ごと）</div><div class="slots">
+      ${slots.map(o => `<div class="slot"><span class="t ${best && best.k === o.k ? 'rec' : ''}">${slotLabel(o.k, w)}</span>
+        <div class="bar" style="width:${Math.max(30, o.n / maxN * 100)}%">${[1, 2, 3].map(l => o.c[l] ? `<i class="b${l}" style="width:${o.c[l] / o.n * 100}%"></i>` : '').join('')}</div>
+        <span class="n">${o.n}回</span></div>`).join('')}</div>
+      <div class="legend"><span><i style="background:var(--c1)"></i>空いてた</span><span><i style="background:var(--c2)"></i>ふつう</span><span><i style="background:var(--c3)"></i>混んでた</span></div>
+      <div class="note">バーの長さは記録の回数、色の割合は混み具合です。区切りは設定で10分・15分を切りかえられます。</div></div>` : '';
+    $('view').innerHTML = bestHTML + slotHTML;
+  }
+
+  // ---------- シート ----------
+  function openSheet(html) { $('sheet').innerHTML = `<div class="grab"></div>${html}`; $('scrim').classList.add('on'); $('sheet').classList.add('on'); }
+  function closeSheet() { $('scrim').classList.remove('on'); $('sheet').classList.remove('on'); }
+  $('scrim').onclick = closeSheet;
+
+  function openEdit(r) {
+    if (!r) return;
+    let lv = r.level;
+    openSheet(`<div class="sh-h"><b>記録を直す</b><button id="eClose">閉じる</button></div>
+      <div class="field"><label>日付</label><input type="date" id="eDate" value="${r.date}"></div>
+      <div class="field"><label>家を出た時間</label><input type="time" id="eTime" value="${r.time}"></div>
+      <div class="lbl">混み具合</div>
+      <div class="levels" id="eLv">${[1, 2, 3].map(l => `<button class="lv lv${l} ${lv === l ? 'on' : ''}" data-lv="${l}">${LV_SVG[l]}${LV[l]}</button>`).join('')}</div>
+      <button class="save" id="eSave">保存する</button>
+      <button class="sub-btn danger" id="eDel">この記録を消す</button>`);
+    $('eClose').onclick = closeSheet;
+    $('eLv').onclick = (e) => { const b = e.target.closest('[data-lv]'); if (!b) return; lv = +b.dataset.lv; $('eLv').querySelectorAll('.lv').forEach(x => x.classList.toggle('on', x === b)); };
+    $('eSave').onclick = async () => {
+      const d = $('eDate').value, t = $('eTime').value;
+      if (!d || !t) { toast('日付と時間を入れてください'); return; }
+      await putRide({ ...r, date: d, time: t, level: lv, updatedAt: Date.now() }); await loadAll(); closeSheet(); render(); toast('直しました');
+    };
+    $('eDel').onclick = async () => { if (!confirm(`${md(r.date)} ${r.time} の記録を消しますか？`)) return; await delRide(r.id); await loadAll(); closeSheet(); render(); toast('消しました'); };
+  }
+
+  function openSettings() {
+    openSheet(`<div class="sh-h"><b>設定</b><button id="sClose">閉じる</button></div>
+      <div class="lbl">ぶんせきの区切り</div>
+      <div class="opts" id="sSlot">${[10, 15].map(w => `<button data-w="${w}" class="${prefs.slot === w ? 'on' : ''}">${w}分ごと</button>`).join('')}</div>
+      <div class="lbl">バックアップ</div>
+      <button class="sub-btn" id="sExp">書き出す（JSON）</button>
+      <button class="sub-btn" id="sImp">取りこむ</button>
+      <input type="file" id="sFile" accept="application/json,.json" hidden>
+      <div class="ver">いつでたん v${APP_VERSION}</div>`);
+    $('sClose').onclick = closeSheet;
+    $('sSlot').onclick = (e) => { const b = e.target.closest('[data-w]'); if (!b) return; prefs.slot = +b.dataset.w; savePrefs(); $('sSlot').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); render(); };
+    $('sExp').onclick = () => {
+      const blob = new Blob([JSON.stringify({ app: 'itsudetan', version: APP_VERSION, exportedAt: new Date().toISOString(), prefs, rides }, null, 1)], { type: 'application/json' });
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `いつでたん_${todayISO()}.json`; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); toast('書き出しました');
+    };
+    $('sImp').onclick = () => $('sFile').click();
+    $('sFile').onchange = async (e) => {
+      const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+      try {
+        const j = JSON.parse(await f.text());
+        if (!j || j.app !== 'itsudetan' || !Array.isArray(j.rides)) { toast('いつでたんのバックアップではありません'); return; }
+        const ok = j.rides.filter(r => r && typeof r.id === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(r.date) && /^\d{2}:\d{2}$/.test(r.time) && [1, 2, 3].includes(r.level));
+        // 同じ記録（id）は新しいほうを残し、ない記録は足す
+        const map = new Map(rides.map(r => [r.id, r]));
+        let n = 0;
+        for (const r of ok) { const old = map.get(r.id); if (!old || (r.updatedAt || 0) > (old.updatedAt || 0)) { await putRide({ id: r.id, date: r.date, time: r.time, level: r.level, createdAt: r.createdAt || Date.now(), updatedAt: r.updatedAt || Date.now() }); n++; } }
+        await loadAll(); closeSheet(); render(); toast(`${n}件を取りこみました`);
+      } catch (_) { toast('読みこめませんでした'); }
+    };
+  }
+  $('setBtn').onclick = openSettings;
+
+  let toastT = null;
+  function toast(m) { const t = $('toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2000); }
+
+  // ---------- 起動 ----------
+  (async () => { try { db = await openDB(); await loadAll(); } catch (_) {} render(); })();
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && view === 'rec') { curTime = nowHM(); day = 'today'; render(); } });
+
+  // ---------- 自動アップデート ----------
+  if ('serviceWorker' in navigator && location.protocol === 'https:') {
+    addEventListener('load', async () => {
+      try {
+        const reg = await navigator.serviceWorker.register('sw.js');
+        const show = (w) => { const b = $('updateBanner'); b.style.display = 'flex'; b.onclick = () => { b.textContent = '更新中…'; w.postMessage('SKIP_WAITING'); }; };
+        if (reg.waiting && navigator.serviceWorker.controller) show(reg.waiting);
+        reg.addEventListener('updatefound', () => { const n = reg.installing; if (!n) return; n.addEventListener('statechange', () => { if (n.state === 'installed' && navigator.serviceWorker.controller) show(n); }); });
+        document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reg.update().catch(() => {}); });
+        let done = false; navigator.serviceWorker.addEventListener('controllerchange', () => { if (done) return; done = true; location.reload(); });
+      } catch (e) {}
+    });
+  }
+})();
+</script>
+</body>
+</html>
