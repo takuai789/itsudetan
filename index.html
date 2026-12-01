@@ -75,6 +75,19 @@
   .ab.ab2.on { background: var(--c2s); color: #9A6608; box-shadow: inset 0 0 0 1.5px currentColor; }
   .ab.ab3.on { background: var(--c3s); color: #B42328; box-shadow: inset 0 0 0 1.5px currentColor; }
   .ab.ab0.on { background: var(--ink); color: #fff; }
+  .cur { box-shadow: inset 0 0 0 2px var(--teal); }
+  .cur-h { display: flex; align-items: center; justify-content: space-between; }
+  .step { font-size: 12px; font-weight: 900; color: #fff; background: var(--teal); border-radius: 999px; padding: 3px 10px; }
+  .cur-time { border: 0; background: none; font-size: 22px; font-weight: 900; cursor: pointer; color: var(--ink); text-align: right; }
+  .cur-time small { display: block; font-size: 11px; color: var(--teal); font-weight: 700; }
+  .cur .q { margin-top: 12px; }
+  .close-btn { display: block; width: 100%; margin-top: 14px; border: 0; border-radius: 14px; padding: 13px; background: var(--ink); color: #fff; font-weight: 900; font-size: 15px; cursor: pointer; }
+  .stamp.mini { padding: 0; }
+  .mini-h { display: block; width: 100%; text-align: left; border: 0; background: none; padding: 14px 16px; font-weight: 900; font-size: 14px; color: var(--teal); cursor: pointer; }
+  .mini-h small { display: block; font-size: 11.5px; color: var(--sub); font-weight: 500; margin-top: 2px; }
+  .stamp.mini .stamp-body { padding: 0 16px 16px; }
+  .done-card { font-weight: 900; font-size: 15px; color: var(--teal); background: var(--teal-soft); }
+  .done-card small { display: block; font-size: 12px; color: var(--sub); font-weight: 500; margin-top: 3px; }
   .pill.p0 { background: rgba(31,35,40,.06); color: var(--sub); }
   .done-note { text-align: center; font-size: 12.5px; color: var(--sub); margin-top: 10px; }
   .done-note b { color: var(--ink); }
@@ -170,7 +183,7 @@
 <script>
 (() => {
   'use strict';
-  const APP_VERSION = '1.4.0';
+  const APP_VERSION = '1.5.0';
   const DB_NAME = 'itsudetan-db', STORE = 'rides', PREF = 'itsudetan.prefs';
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -265,76 +278,81 @@
   const slotLabel = (k, w) => `${fromMin(k)}〜${fromMin(k + w)}`;
 
   // ---------- 画面 ----------
-  let view = 'rec', day = 'today', curTime = nowHM(), histAll = false;
+  let view = 'rec', day = 'today', curTime = nowHM(), histAll = false, stampOpen = false;
   $('seg').onclick = (e) => { const b = e.target.closest('[data-v]'); if (!b) return; view = b.dataset.v; $('seg').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); render(); };
 
   function render() { view === 'rec' ? renderRec() : renderAna(); }
 
+  // いま進行中の記録：今日の記録のうち「とじる」を押していないもの（乗ったとき・おりるときを入れる対象）
+  const openRide = () => sorted().find(r => r.date === todayISO() && !r.closed && !(r.level && r.after));
   function renderRec() {
-    const date = day === 'today' ? todayISO() : yestISO();
-    const existing = rides.find(r => r.date === date);
-    if (existing) curTime = existing.time;
+    const t0 = todayISO();
+    const cur = openRide();
+    const date = day === 'today' ? t0 : yestISO();
     const list = sorted(), shown = histAll ? list : list.slice(0, 7);
-    const dayWord = day === 'today' ? '今日' : '昨日';
-    const pending = rides.filter(r => !r.level && r.date !== date).sort((a, b) => (a.date < b.date ? -1 : 1));
-    let foot, topBtn = '';
-    if (!existing) {
-      topBtn = `<div class="go-row">${day === 'today' ? `<button class="go-btn" id="stampBtn">いま打刻<small>現在の時刻で記録</small></button>` : ''}
-        <button class="go-btn ${day === 'today' ? 'sub' : ''}" id="goBtn">表示の時刻で記録<small id="goTime">${hmShow(curTime)} に出た</small></button></div>
-        <div class="go-note">時刻だけ記録して、混み具合はあとで入れられます</div>`;
-      foot = '電車に乗ったあとなら、混み具合をいっしょに押しても記録できます';
-    } else if (!existing.level) {
-      foot = `${dayWord}は <b>${existing.time}</b> に出たと記録済み。<br>電車に乗ったら、そのときの混み具合を押してください`;
-    } else {
-      foot = `${dayWord}は <b>${existing.time}</b> に出て <b>${LV[existing.level]}</b> と記録済み（乗ったとき）。押すと上書きします`;
-    }
+    const pending = rides.filter(r => !r.level && (!cur || r.id !== cur.id)).sort((a, b) => (a.date < b.date ? -1 : 1));
+    const levelBtns = (sel) => [1, 2, 3].map(l => `<button class="lv lv${l} ${sel === l ? 'on' : ''}" data-lv="${l}">${LV_SVG[l]}${LV[l]}</button>`).join('');
+    // ① 進行中の記録カード
+    const curHTML = cur ? `
+      <div class="card cur">
+        <div class="cur-h"><span class="step">いまの記録</span><button class="cur-time" id="curEdit">${hmShow(cur.time)} に出た<small>直す ›</small></button></div>
+        <div class="q">${cur.level ? '乗ったときの混み具合' : '乗ったときの混み具合は？'}</div>
+        <div class="levels">${levelBtns(cur.level)}</div>
+        ${cur.level ? `<div class="after"><div class="after-q">おりるときは結局？<small>任意・入れなくてもOK</small></div>
+          <div class="after-btns">${[1, 2, 3].map(l => `<button class="ab ab${l}" data-af="${l}">${LV[l]}</button>`).join('')}</div></div>
+          <button class="close-btn" id="closeBtn">これで記録完了</button>` : `<div class="done-note">電車に乗ったら、そのときの印象で押してください</div>`}
+      </div>` : '';
+    // ② 家を出るとき（打刻）カード。進行中の記録があるときは小さくたたむ
+    const stampHTML = `
+      <div class="card stamp ${cur ? 'mini' : ''}">
+        ${cur ? `<button class="mini-h" id="openStamp">＋ 別の記録をとる<small>次に家を出たとき・昨日の分など</small></button>` : ''}
+        <div class="stamp-body" ${cur && !stampOpen ? 'hidden' : ''}>
+          <div class="rec-top"><span class="k">家を出た時間</span>
+            <span class="day2" id="day2"><button data-d="today" class="${day === 'today' ? 'on' : ''}">今日</button><button data-d="yest" class="${day === 'yest' ? 'on' : ''}">昨日</button></span></div>
+          <div class="timebox"><button class="adj" data-adj="-5">−5</button><label class="tmwrap"><span id="tmShow">${hmShow(curTime)}</span><input type="time" id="tm" value="${curTime}" aria-label="家を出た時間"></label><button class="adj" data-adj="5">＋5</button></div>
+          <button class="now-btn" id="nowBtn">いまの時刻にする</button>
+          <div class="go-row">${day === 'today' ? `<button class="go-btn" id="stampBtn">いま打刻<small>現在の時刻で記録</small></button>` : ''}
+            <button class="go-btn ${day === 'today' ? 'sub' : ''}" id="goBtn">表示の時刻で記録<small id="goTime">${hmShow(curTime)} に出た</small></button></div>
+          <div class="go-note">${cur ? '新しい記録になります' : '家を出たら「いま打刻」。混み具合は電車に乗ってから入れます'}</div>
+        </div>
+      </div>`;
+    const doneToday = !cur && rides.some(r => r.date === t0 && r.level);
     $('view').innerHTML = `
-      ${pending.length ? `<button class="card pend" id="pendBtn"><b>混み具合がまだの日が ${pending.length} 日あります</b><span>${md(pending[0].date)} ${pending[0].time} に出た日から入れる ›</span></button>` : ''}
-      <div class="card ${existing && !existing.level ? 'waiting' : ''}">
-        <div class="rec-top"><span class="k">家を出た時間</span>
-          <span class="day2" id="day2"><button data-d="today" class="${day === 'today' ? 'on' : ''}">今日</button><button data-d="yest" class="${day === 'yest' ? 'on' : ''}">昨日</button></span></div>
-        <div class="timebox"><button class="adj" data-adj="-5">−5</button><label class="tmwrap"><span id="tmShow">${hmShow(curTime)}</span><input type="time" id="tm" value="${curTime}" aria-label="家を出た時間"></label><button class="adj" data-adj="5">＋5</button></div>
-        <button class="now-btn" id="nowBtn">いまの時刻にする</button>
-        ${topBtn}
-        <div class="q">${existing && !existing.level ? '乗ったときの混み具合は？' : existing ? '乗ったときの混み具合' : 'もう電車に乗ったなら'}</div>
-        <div class="levels">${[1, 2, 3].map(l => `<button class="lv lv${l} ${existing && existing.level === l ? 'on' : ''}" data-lv="${l}">${LV_SVG[l]}${LV[l]}</button>`).join('')}</div>
-        <div class="done-note">${foot}</div>
-        ${existing && existing.level ? `<div class="after"><div class="after-q">おりるときは結局？<small>任意・もう一度押すと外れます</small></div>
-          <div class="after-btns">${[1, 2, 3].map(l => `<button class="ab ab${l} ${existing.after === l ? 'on' : ''}" data-af="${l}">${LV[l]}</button>`).join('')}</div></div>` : ''}
-      </div>
+      ${pending.length ? `<button class="card pend" id="pendBtn"><b>混み具合がまだの記録が ${pending.length} 件あります</b><span>${md(pending[0].date)} ${pending[0].time} に出た記録から入れる ›</span></button>` : ''}
+      ${doneToday ? `<div class="card done-card">✓ 今日の記録は完了しています<small>次に家を出るときに「いま打刻」を押してください</small></div>` : ''}
+      ${curHTML}${stampHTML}
       <div class="card hist"><div class="k">これまでの記録（${rides.length}回）</div>
         ${list.length ? shown.map(r => `<div class="row" data-id="${r.id}"><span class="d">${md(r.date)}</span><span class="tm">${r.time}</span><span class="wx">${wxShort(r.wx)}</span><span class="pill p${r.level || 0}">${r.level ? LV[r.level] : '混み具合まだ'}${r.after && r.after !== r.level ? `<em>→${LV[r.after]}</em>` : ''}</span></div>`).join('') + (list.length > 7 ? `<button class="more-btn" id="moreBtn">${histAll ? '最近の7件だけにする' : `すべて見る（${list.length}件）`}</button>` : '')
         : '<div class="empty-msg">まだ記録がありません。<br>家を出たら「いま打刻」を押してください。</div>'}
       </div>`;
-    $('day2').onclick = (e) => { const b = e.target.closest('[data-d]'); if (!b) return; day = b.dataset.d; if (!rides.find(r => r.date === (day === 'today' ? todayISO() : yestISO()))) curTime = nowHM(); renderRec(); };
-    const setT = async (t) => {
-      curTime = t; $('tm').value = t; $('tmShow').textContent = hmShow(t); if ($('goTime')) $('goTime').textContent = hmShow(t) + ' に出た';
-      if (existing) { const { wx, ...rest } = existing; await putRide({ ...rest, time: t, updatedAt: Date.now() }); fillWeather(); await loadAll(); renderRec(); toast(`${dayWord}の出た時間を ${t} に直しました`); }
-    };
+    const os = $('openStamp'); if (os) os.onclick = () => { stampOpen = !stampOpen; curTime = nowHM(); renderRec(); };
+    $('day2').onclick = (e) => { const b = e.target.closest('[data-d]'); if (!b) return; day = b.dataset.d; renderRec(); };
+    const setT = (t) => { curTime = t; $('tm').value = t; $('tmShow').textContent = hmShow(t); if ($('goTime')) $('goTime').textContent = hmShow(t) + ' に出た'; };
     $('tm').onchange = () => { if ($('tm').value) setT($('tm').value); };
-    $('tm').oninput = () => { if ($('tm').value) { $('tmShow').textContent = hmShow($('tm').value); if ($('goTime')) $('goTime').textContent = hmShow($('tm').value) + ' に出た'; } };
+    $('tm').oninput = () => { if ($('tm').value) setT($('tm').value); };
     $('view').querySelectorAll('[data-adj]').forEach(b => b.onclick = () => { const m = (toMin($('tm').value || curTime) + +b.dataset.adj + 1440) % 1440; setT(`${pad(Math.floor(m / 60))}:${pad(m % 60)}`); });
     $('nowBtn').onclick = () => setT(nowHM());
     const goRec = async (t) => {
-      curTime = t;
+      // 進行中の記録が残っていたら、新しい記録を始める前にとじる
+      if (cur) await putRide({ ...cur, closed: true, updatedAt: Date.now() });
       await putRide({ id: uid(), date, time: t, level: null, createdAt: Date.now(), updatedAt: Date.now() });
+      stampOpen = false; day = 'today';
       await loadAll(); renderRec(); toast(`${t} に出たと記録しました。いってらっしゃい`); fillWeather();
     };
     const gb = $('goBtn'); if (gb) gb.onclick = () => goRec($('tm').value || curTime);
     const sb = $('stampBtn'); if (sb) sb.onclick = () => goRec(nowHM());   // 表示に関係なく、押した瞬間の時刻
-    $('view').querySelectorAll('[data-lv]').forEach(b => b.onclick = async () => {
-      const t = $('tm').value; if (!t) { toast('時間を入れてください'); return; }
-      curTime = t;
-      const r = existing ? { ...existing, time: t, level: +b.dataset.lv, updatedAt: Date.now() } : { id: uid(), date, time: t, level: +b.dataset.lv, createdAt: Date.now(), updatedAt: Date.now() };
-      await putRide(r); await loadAll(); renderRec();
-      toast(`${t} に出て「${LV[r.level]}」を記録しました`); fillWeather();
-    });
-    $('view').querySelectorAll('[data-af]').forEach(b => b.onclick = async () => {
-      const a = +b.dataset.af, nr = { ...existing, updatedAt: Date.now() };
-      if (existing.after === a) delete nr.after; else nr.after = a;
-      await putRide(nr); await loadAll(); renderRec();
-      toast(nr.after ? `おりるときは「${LV[a]}」と記録しました` : 'おりるときの記録を外しました');
-    });
+    if (cur) {
+      $('view').querySelectorAll('.cur [data-lv]').forEach(b => b.onclick = async () => {
+        await putRide({ ...cur, level: +b.dataset.lv, updatedAt: Date.now() }); await loadAll(); renderRec();
+        toast(`乗ったときは「${LV[+b.dataset.lv]}」と記録しました`);
+      });
+      $('view').querySelectorAll('.cur [data-af]').forEach(b => b.onclick = async () => {
+        await putRide({ ...cur, after: +b.dataset.af, closed: true, updatedAt: Date.now() }); await loadAll(); renderRec();
+        toast(`おりるときは「${LV[+b.dataset.af]}」。記録完了です`);
+      });
+      const cb = $('closeBtn'); if (cb) cb.onclick = async () => { await putRide({ ...cur, closed: true, updatedAt: Date.now() }); await loadAll(); renderRec(); toast('記録完了です。おつかれさまでした'); };
+      $('curEdit').onclick = () => openEdit(cur);
+    }
     const pb = $('pendBtn'); if (pb) pb.onclick = () => openEdit(pending[0]);
     const mb = $('moreBtn'); if (mb) mb.onclick = () => { histAll = !histAll; renderRec(); };
     $('view').querySelectorAll('.row[data-id]').forEach(row => row.onclick = () => openEdit(rides.find(r => r.id === row.dataset.id)));
@@ -445,6 +463,7 @@
         let n = 0;
         for (const r of ok) { const old = map.get(r.id); if (!old || (r.updatedAt || 0) > (old.updatedAt || 0)) { const nr = { id: r.id, date: r.date, time: r.time, level: r.level || null, createdAt: r.createdAt || Date.now(), updatedAt: r.updatedAt || Date.now() };
           if ([1, 2, 3].includes(r.after)) nr.after = r.after;
+          if (r.closed) nr.closed = true;
           if (r.wx && ['sun', 'cloud', 'rain'].includes(r.wx.cat) && Number.isFinite(+r.wx.temp)) nr.wx = { code: +r.wx.code || 0, temp: +r.wx.temp, mm: +r.wx.mm || 0, cat: r.wx.cat };
           await putRide(nr); n++; } }
         await loadAll(); closeSheet(); render(); toast(`${n}件を取りこみました`); fillWeather();
@@ -458,7 +477,7 @@
 
   // ---------- 起動 ----------
   (async () => { try { db = await openDB(); await loadAll(); } catch (_) {} render(); fillWeather(); })();
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { fillWeather(); if (view === 'rec') { curTime = nowHM(); day = 'today'; render(); } } });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { fillWeather(); if (view === 'rec') { curTime = nowHM(); day = 'today'; stampOpen = false; render(); } } });
 
   // ---------- 自動アップデート ----------
   if ('serviceWorker' in navigator && location.protocol === 'https:') {
