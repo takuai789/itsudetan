@@ -65,6 +65,16 @@
   .pend { display: block; width: 100%; text-align: left; border: 0; background: var(--c2s); cursor: pointer; }
   .pend b { display: block; font-size: 14px; color: #8A5A05; }
   .pend span { display: block; font-size: 12px; color: #A06E14; margin-top: 3px; }
+  .pill em { font-style: normal; font-weight: 500; opacity: .8; margin-left: 3px; }
+  .after { margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--sep); }
+  .after-q { font-size: 13px; font-weight: 700; text-align: center; }
+  .after-q small { display: block; font-size: 11px; color: var(--sub); font-weight: 500; }
+  .after-btns { display: flex; gap: 6px; margin-top: 8px; }
+  .after-btns .ab { flex: 1; border: 0; border-radius: 999px; padding: 8px 4px; font-size: 12.5px; font-weight: 700; cursor: pointer; background: rgba(31,35,40,.05); color: var(--sub); }
+  .ab.ab1.on { background: var(--c1s); color: #17824F; box-shadow: inset 0 0 0 1.5px currentColor; }
+  .ab.ab2.on { background: var(--c2s); color: #9A6608; box-shadow: inset 0 0 0 1.5px currentColor; }
+  .ab.ab3.on { background: var(--c3s); color: #B42328; box-shadow: inset 0 0 0 1.5px currentColor; }
+  .ab.ab0.on { background: var(--ink); color: #fff; }
   .pill.p0 { background: rgba(31,35,40,.06); color: var(--sub); }
   .done-note { text-align: center; font-size: 12.5px; color: var(--sub); margin-top: 10px; }
   .done-note b { color: var(--ink); }
@@ -160,7 +170,7 @@
 <script>
 (() => {
   'use strict';
-  const APP_VERSION = '1.3.0';
+  const APP_VERSION = '1.4.0';
   const DB_NAME = 'itsudetan-db', STORE = 'rides', PREF = 'itsudetan.prefs';
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -243,8 +253,9 @@
       if (![1, 2, 3].includes(r.level)) continue;   // 混み具合がまだの記録は数えない
       if (!wxPass(r)) continue;
       const k = Math.floor(toMin(r.time) / w) * w;
-      if (!map.has(k)) map.set(k, { k, n: 0, c: { 1: 0, 2: 0, 3: 0 }, sum: 0 });
+      if (!map.has(k)) map.set(k, { k, n: 0, c: { 1: 0, 2: 0, 3: 0 }, sum: 0, af: { 1: 0, 2: 0, 3: 0 }, an: 0 });
       const o = map.get(k); o.n++; o.c[r.level]++; o.sum += r.level;
+      if (r.after) { o.af[r.after]++; o.an++; }
     }
     const slots = [...map.values()].sort((a, b) => a.k - b.k).map(o => ({ ...o, avg: o.sum / o.n }));
     // おすすめ：2回以上記録がある区切りのうち、平均がいちばん低いところ（同じなら回数が多いほう、さらに同じなら早いほう）
@@ -271,11 +282,11 @@
       topBtn = `<div class="go-row">${day === 'today' ? `<button class="go-btn" id="stampBtn">いま打刻<small>現在の時刻で記録</small></button>` : ''}
         <button class="go-btn ${day === 'today' ? 'sub' : ''}" id="goBtn">表示の時刻で記録<small id="goTime">${hmShow(curTime)} に出た</small></button></div>
         <div class="go-note">時刻だけ記録して、混み具合はあとで入れられます</div>`;
-      foot = '電車をおりたあとなら、混み具合をいっしょに押しても記録できます';
+      foot = '電車に乗ったあとなら、混み具合をいっしょに押しても記録できます';
     } else if (!existing.level) {
-      foot = `${dayWord}は <b>${existing.time}</b> に出たと記録済み。<br>電車をおりたら混み具合を押してください`;
+      foot = `${dayWord}は <b>${existing.time}</b> に出たと記録済み。<br>電車に乗ったら、そのときの混み具合を押してください`;
     } else {
-      foot = `${dayWord}は <b>${existing.time}</b> に出て <b>${LV[existing.level]}</b> と記録済み。押すと上書きします`;
+      foot = `${dayWord}は <b>${existing.time}</b> に出て <b>${LV[existing.level]}</b> と記録済み（乗ったとき）。押すと上書きします`;
     }
     $('view').innerHTML = `
       ${pending.length ? `<button class="card pend" id="pendBtn"><b>混み具合がまだの日が ${pending.length} 日あります</b><span>${md(pending[0].date)} ${pending[0].time} に出た日から入れる ›</span></button>` : ''}
@@ -285,12 +296,14 @@
         <div class="timebox"><button class="adj" data-adj="-5">−5</button><label class="tmwrap"><span id="tmShow">${hmShow(curTime)}</span><input type="time" id="tm" value="${curTime}" aria-label="家を出た時間"></label><button class="adj" data-adj="5">＋5</button></div>
         <button class="now-btn" id="nowBtn">いまの時刻にする</button>
         ${topBtn}
-        <div class="q">${existing && !existing.level ? '電車の混み具合は？' : existing ? '電車の混み具合' : 'もう電車をおりたなら'}</div>
+        <div class="q">${existing && !existing.level ? '乗ったときの混み具合は？' : existing ? '乗ったときの混み具合' : 'もう電車に乗ったなら'}</div>
         <div class="levels">${[1, 2, 3].map(l => `<button class="lv lv${l} ${existing && existing.level === l ? 'on' : ''}" data-lv="${l}">${LV_SVG[l]}${LV[l]}</button>`).join('')}</div>
         <div class="done-note">${foot}</div>
+        ${existing && existing.level ? `<div class="after"><div class="after-q">おりるときは結局？<small>任意・もう一度押すと外れます</small></div>
+          <div class="after-btns">${[1, 2, 3].map(l => `<button class="ab ab${l} ${existing.after === l ? 'on' : ''}" data-af="${l}">${LV[l]}</button>`).join('')}</div></div>` : ''}
       </div>
       <div class="card hist"><div class="k">これまでの記録（${rides.length}回）</div>
-        ${list.length ? shown.map(r => `<div class="row" data-id="${r.id}"><span class="d">${md(r.date)}</span><span class="tm">${r.time}</span><span class="wx">${wxShort(r.wx)}</span><span class="pill p${r.level || 0}">${r.level ? LV[r.level] : '混み具合まだ'}</span></div>`).join('') + (list.length > 7 ? `<button class="more-btn" id="moreBtn">${histAll ? '最近の7件だけにする' : `すべて見る（${list.length}件）`}</button>` : '')
+        ${list.length ? shown.map(r => `<div class="row" data-id="${r.id}"><span class="d">${md(r.date)}</span><span class="tm">${r.time}</span><span class="wx">${wxShort(r.wx)}</span><span class="pill p${r.level || 0}">${r.level ? LV[r.level] : '混み具合まだ'}${r.after && r.after !== r.level ? `<em>→${LV[r.after]}</em>` : ''}</span></div>`).join('') + (list.length > 7 ? `<button class="more-btn" id="moreBtn">${histAll ? '最近の7件だけにする' : `すべて見る（${list.length}件）`}</button>` : '')
         : '<div class="empty-msg">まだ記録がありません。<br>家を出たら「いま打刻」を押してください。</div>'}
       </div>`;
     $('day2').onclick = (e) => { const b = e.target.closest('[data-d]'); if (!b) return; day = b.dataset.d; if (!rides.find(r => r.date === (day === 'today' ? todayISO() : yestISO()))) curTime = nowHM(); renderRec(); };
@@ -316,6 +329,12 @@
       await putRide(r); await loadAll(); renderRec();
       toast(`${t} に出て「${LV[r.level]}」を記録しました`); fillWeather();
     });
+    $('view').querySelectorAll('[data-af]').forEach(b => b.onclick = async () => {
+      const a = +b.dataset.af, nr = { ...existing, updatedAt: Date.now() };
+      if (existing.after === a) delete nr.after; else nr.after = a;
+      await putRide(nr); await loadAll(); renderRec();
+      toast(nr.after ? `おりるときは「${LV[a]}」と記録しました` : 'おりるときの記録を外しました');
+    });
     const pb = $('pendBtn'); if (pb) pb.onclick = () => openEdit(pending[0]);
     const mb = $('moreBtn'); if (mb) mb.onclick = () => { histAll = !histAll; renderRec(); };
     $('view').querySelectorAll('.row[data-id]').forEach(row => row.onclick = () => openEdit(rides.find(r => r.id === row.dataset.id)));
@@ -325,7 +344,7 @@
     const { slots, best, w } = analyze();
     const bestHTML = best
       ? `<div class="card best"><div class="k">${wxFilter === 'rain' ? '雨・雪の日に' : wxFilter === 'fine' ? '晴れ・くもりの日に' : ''}いちばん空いている時間帯</div><div class="big">${slotLabel(best.k, w)}<small>に出る</small></div>
-         <div class="why">${best.n}回のうち 空いてた ${best.c[1]}回・ふつう ${best.c[2]}回・混んでた ${best.c[3]}回</div></div>`
+         <div class="why">乗ったとき：${best.n}回のうち 空いてた ${best.c[1]}回・ふつう ${best.c[2]}回・混んでた ${best.c[3]}回${best.an ? `<br>おりるとき：空いてた ${best.af[1]}回・ふつう ${best.af[2]}回・混んでた ${best.af[3]}回` : ''}</div></div>`
       : `<div class="card best empty"><div class="k">いちばん空いている時間帯</div><div class="why">${rides.some(r => r.level) ? '同じ時間帯の記録が2回以上たまると、おすすめが出ます。' : 'まだ記録がありません。「きろく」から入れてください。'}</div></div>`;
     const maxN = Math.max(1, ...slots.map(o => o.n));
     const slotHTML = slots.length ? `<div class="card"><div class="k">時間帯ごとの混み具合（${w}分ごと）</div><div class="slots">
@@ -333,7 +352,7 @@
         <div class="bar" style="width:${Math.max(30, o.n / maxN * 100)}%">${[1, 2, 3].map(l => o.c[l] ? `<i class="b${l}" style="width:${o.c[l] / o.n * 100}%"></i>` : '').join('')}</div>
         <span class="n">${o.n}回</span></div>`).join('')}</div>
       <div class="legend"><span><i style="background:var(--c1)"></i>空いてた</span><span><i style="background:var(--c2)"></i>ふつう</span><span><i style="background:var(--c3)"></i>混んでた</span></div>
-      <div class="note">バーの長さは記録の回数、色の割合は混み具合です。区切りは設定で10分・15分を切りかえられます。</div></div>` : '';
+      <div class="note">バーの長さは記録の回数、色の割合は乗ったときの混み具合です。区切りは設定で10分・15分を切りかえられます。</div></div>` : '';
     const rated = rides.filter(r => r.level);
     const cnt = { all: rated.length, fine: rated.filter(r => r.wx && r.wx.cat !== 'rain').length, rain: rated.filter(r => r.wx && r.wx.cat === 'rain').length };
     const chips = prefs.place
@@ -352,21 +371,25 @@
 
   function openEdit(r) {
     if (!r) return;
-    let lv = r.level;
+    let lv = r.level, af = r.after || null;
     openSheet(`<div class="sh-h"><b>記録を直す</b><button id="eClose">閉じる</button></div>
       <div class="field"><label>日付</label><input type="date" id="eDate" value="${r.date}"></div>
       <div class="field"><label>家を出た時間</label><input type="time" id="eTime" value="${r.time}"></div>
       ${r.wx ? `<div class="wx-line">${WX[r.wx.cat][0]} ${WX[r.wx.cat][1]}　${Math.round(r.wx.temp)}℃${r.wx.mm ? `　降水 ${r.wx.mm}mm` : ''}<small>出た時刻の天気（${esc(prefs.place ? prefs.place.name : '')}）</small></div>` : ''}
-      <div class="lbl">混み具合${lv ? '' : '（まだ）'}</div>
+      <div class="lbl">乗ったときの混み具合${lv ? '' : '（まだ）'}</div>
       <div class="levels" id="eLv">${[1, 2, 3].map(l => `<button class="lv lv${l} ${lv === l ? 'on' : ''}" data-lv="${l}">${LV_SVG[l]}${LV[l]}</button>`).join('')}</div>
+      <div class="lbl">おりるときは結局？（任意）</div>
+      <div class="after-btns" id="eAf">${[1, 2, 3].map(l => `<button class="ab ab${l} ${af === l ? 'on' : ''}" data-af="${l}">${LV[l]}</button>`).join('')}<button class="ab ab0 ${af ? '' : 'on'}" data-af="0">なし</button></div>
       <button class="save" id="eSave">保存する</button>
       <button class="sub-btn danger" id="eDel">この記録を消す</button>`);
     $('eClose').onclick = closeSheet;
+    $('eAf').onclick = (e) => { const b = e.target.closest('[data-af]'); if (!b) return; af = +b.dataset.af || null; $('eAf').querySelectorAll('.ab').forEach(x => x.classList.toggle('on', x === b)); };
     $('eLv').onclick = (e) => { const b = e.target.closest('[data-lv]'); if (!b) return; lv = +b.dataset.lv; $('eLv').querySelectorAll('.lv').forEach(x => x.classList.toggle('on', x === b)); };
     $('eSave').onclick = async () => {
       const d = $('eDate').value, t = $('eTime').value;
       if (!d || !t) { toast('日付と時間を入れてください'); return; }
       const nr = { ...r, date: d, time: t, level: lv || null, updatedAt: Date.now() };
+      if (af) nr.after = af; else delete nr.after;
       if (d !== r.date || t.slice(0, 2) !== r.time.slice(0, 2)) delete nr.wx;   // 日時が変わったら天気を取り直す
       await putRide(nr); await loadAll(); closeSheet(); render(); toast(lv ? '記録しました' : '直しました'); fillWeather();
     };
@@ -421,6 +444,7 @@
         const map = new Map(rides.map(r => [r.id, r]));
         let n = 0;
         for (const r of ok) { const old = map.get(r.id); if (!old || (r.updatedAt || 0) > (old.updatedAt || 0)) { const nr = { id: r.id, date: r.date, time: r.time, level: r.level || null, createdAt: r.createdAt || Date.now(), updatedAt: r.updatedAt || Date.now() };
+          if ([1, 2, 3].includes(r.after)) nr.after = r.after;
           if (r.wx && ['sun', 'cloud', 'rain'].includes(r.wx.cat) && Number.isFinite(+r.wx.temp)) nr.wx = { code: +r.wx.code || 0, temp: +r.wx.temp, mm: +r.wx.mm || 0, cat: r.wx.cat };
           await putRide(nr); n++; } }
         await loadAll(); closeSheet(); render(); toast(`${n}件を取りこみました`); fillWeather();
